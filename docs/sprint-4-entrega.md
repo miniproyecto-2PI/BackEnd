@@ -17,11 +17,11 @@ retransmite señalización.
    las credenciales de Firebase Admin solo en Render. Configurar `ICE_STUN_URLS`,
    `ICE_TURN_URLS` e `ICE_TURN_SECRET` si se usa coturn. No subir el secreto TURN ni
    copiarlo a variables `VITE_*`.
-2. En Vercel, configurar `VITE_API_URL` y `VITE_REALTIME_URL` con las URLs HTTPS
-   anteriores (la primera conserva el sufijo `/api/archetype/data` del proyecto).
-3. Integrar TS-03 → US-09 → US-12 en Realtime; integrar US-09 → US-12 en FrontEnd.
-   Publicar los cambios de Realtime antes de FrontEnd y confirmar que Swagger
-   muestra los eventos del sprint. No cambiar Firestore ni la API REST.
+2. Integrar TS-03 → US-09 → US-12 en Realtime y confirmar que el Swagger
+   publicado muestra el contrato del sprint. No cambiar Firestore ni la API REST.
+3. Compartir el contrato de Realtime con el equipo de FrontEnd para que integre
+   la señalización, el manejo de medios y la cuadrícula en su propia entrega.
+   Las variables de Vercel y su despliegue no son cambios de esta entrega BE.
 
 ## Compose de integración
 
@@ -39,7 +39,7 @@ de Firebase web en el entorno de Compose si el flujo de autenticación los requi
 No pongas credenciales de servidor entre los argumentos de compilación del frontend.
 Compose es para reproducibilidad local; la sustentación usa los enlaces HTTPS.
 
-## Evidencia pendiente de QA en el entorno publicado
+## Evidencia integral de QA (después de la integración de FrontEnd)
 
 - Tres dispositivos (idealmente Wi-Fi y datos móviles), tres cuentas distintas como
   mínimo, mismo ID: grabar audio, video, pantalla, entradas y salidas fuera de orden.
