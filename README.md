@@ -79,7 +79,8 @@ BackEnd/
 │   ├── workflows/ci.yml           # Lint, tipos, build, pruebas y docker build en cada PR
 │   └── pull_request_template.md
 ├── Dockerfile                     # Imagen multi-stage (Node 20 Alpine, usuario sin root)
-├── docker-compose.yml             # Levanta la API en local
+├── docker-compose.yml             # API + Realtime + frontend (repos hermanados)
+├── docker-compose.api.yml         # Solo API
 ├── render.yaml                    # Blueprint de Render
 ├── firebase.json / firestore.rules# Reglas de Firestore: deniegan todo acceso desde clientes
 ├── eslint.config.mjs · vitest.config.ts · tsconfig.test.json
@@ -148,8 +149,8 @@ Sin credenciales de Firebase la API arranca igual: `/api/health` responde y los 
 ## 🐳 Docker
 
 ```bash
-docker compose up --build     # API en http://localhost:3000 (lee .env si existe)
-docker compose down
+docker compose -f docker-compose.api.yml up --build     # API en http://localhost:3000 (lee .env si existe)
+docker compose -f docker-compose.api.yml down
 ```
 
 O la imagen sola:
@@ -378,3 +379,5 @@ Asigna tres correos distintos y contraseñas de prueba de al menos ocho caracter
 | DEMC4444 | DemoA | 120 | US-11: páginas de 50, 50 y 20, sin repetir IDs |
 
 DemoC es invitado en los tres escenarios. Los perfiles tienen correo verificado, username y avatar. El script usa UIDs reservados y una marca de propiedad antes de reutilizar documentos.
+
+Para levantar los tres servicios juntos, consultá [la guía de Sprint 4](docs/sprint-4-entrega.md).
