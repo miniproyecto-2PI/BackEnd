@@ -95,11 +95,10 @@ export const usersPaths = {
     delete: {
       tags: [TAG_USERS],
       summary: 'Eliminar cuenta permanentemente (US-05) 🔒',
-      description: `Borra el perfil de Firestore, libera el username en la colección \`usernames\` y elimina la cuenta de Firebase Authentication.
+      description: `Elimina primero la foto de perfil almacenada en Cloudinary. Luego borra las salas propias, elimina el perfil de Firestore, libera el username y elimina la cuenta de Firebase Authentication.
 
-- **Irreversible:** El usuario es redirigido al login y su sesión se invalida.
-- **Datos asociados:** Se aplica la política de datos del equipo (las salas creadas se borran o se anonimizan según corresponda).
-- **Idempotente:** Si el perfil ya fue eliminado, responde 200 (no lanza error).`,
+- **Sin foto almacenada:** Si Cloudinary ya no tiene una imagen para el UID, el flujo continúa. No se borran imágenes de Google ni del catálogo.
+- **Si Cloudinary falla:** Responde 503 SERVICE_UNAVAILABLE antes de borrar las salas, el perfil o la identidad, para permitir el reintento.`,
       security: secured,
       responses: {
         '200': {

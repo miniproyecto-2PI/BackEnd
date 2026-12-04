@@ -21,6 +21,8 @@ export interface ImageStorage {
 
 const UNAVAILABLE_MESSAGE =
   'No pudimos guardar tu imagen en este momento. Intenta de nuevo en unos minutos.';
+const DELETE_UNAVAILABLE_MESSAGE =
+  'No pudimos eliminar tu foto de perfil en este momento. Intenta de nuevo en unos minutos.';
 
 /**
  * Implementación con Cloudinary (SDK v2). Configuración perezosa:
@@ -30,7 +32,7 @@ const UNAVAILABLE_MESSAGE =
 export class CloudinaryImageStorage implements ImageStorage {
   private configured = false;
 
-  private ensureConfigured(): void {
+  private ensureConfigured(unavailableMessage = UNAVAILABLE_MESSAGE): void {
     if (this.configured) return;
     const { url, cloudName, apiKey, apiSecret } = env.CLOUDINARY;
 
@@ -41,7 +43,7 @@ export class CloudinaryImageStorage implements ImageStorage {
       cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
     } else {
       console.error('[Cloudinary] Sin credenciales: defina CLOUDINARY_URL o las tres variables CLOUDINARY_*.');
-      throw new ServiceUnavailableError(UNAVAILABLE_MESSAGE);
+      throw new ServiceUnavailableError(unavailableMessage);
     }
     this.configured = true;
   }
@@ -80,13 +82,19 @@ export class CloudinaryImageStorage implements ImageStorage {
   }
 
   async deleteAvatar(uid: string): Promise<void> {
-    this.ensureConfigured();
+    this.ensureConfigured(DELETE_UNAVAILABLE_MESSAGE);
     try {
       // 'not found' no es error: la operación es idempotente
-      await cloudinary.uploader.destroy(this.publicIdFor(uid), { resource_type: 'image', invalidate: true });
+      const response: { result?: unknown } | undefined = await cloudinary.uploader.destroy(this.publicIdFor(uid), {
+        resource_type: 'image',
+        invalidate: true,
+      });
+      if (response?.result !== 'ok' && response?.result !== 'not found') {
+        throw new Error('Cloudinary no confirmó el borrado ni la ausencia del recurso.');
+      }
     } catch (error) {
       console.error(`[Cloudinary] Falló el borrado del avatar de ${uid}: ${(error as Error).message}`);
-      throw new ServiceUnavailableError(UNAVAILABLE_MESSAGE);
+      throw new ServiceUnavailableError(DELETE_UNAVAILABLE_MESSAGE);
     }
   }
 }

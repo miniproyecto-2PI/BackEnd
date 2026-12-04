@@ -58,13 +58,16 @@ export class UserService {
   }
 
   async deleteAccount(uid: string): Promise<void> {
-    // 1. Borrar las salas asociadas al usuario para no dejar datos huérfanos
+    // Si el proveedor falla, conservar la cuenta para que el usuario pueda reintentar.
+    await this.images.deleteAvatar(uid);
+
+    // Borrar las salas asociadas al usuario para no dejar datos huérfanos
     await this.rooms.deleteByOwnerId(uid);
 
-    // 2. Borrar de Firestore el perfil y liberar el username
+    // Borrar de Firestore el perfil y liberar el username
     await this.users.deleteProfile(uid);
     
-    // 3. Borrar de Firebase Auth
+    // Borrar de Firebase Auth
     try {
       await this.identity.deleteUser(uid);
     } catch (error) {

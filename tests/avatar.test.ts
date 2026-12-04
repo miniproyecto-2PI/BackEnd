@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { buildTestApp, validRegistration } from './helpers/fakes';
 import { AVATAR_MAX_BYTES, detectImageType } from '../src/middlewares/uploadAvatar';
+import { RoomRepository } from '../src/repositories/room.repository';
+import { ServiceUnavailableError } from '../src/types/errors.types';
 
 const AVATAR = '/api/users/me/avatar';
+const ME = '/api/users/me';
 
 // Cabeceras reales ("magic numbers") de cada formato, seguidas de relleno
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
@@ -126,6 +129,61 @@ describe('POST /api/users/me/avatar (imagen de perfil propia)', () => {
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
     expect(userRepository.users.get(uid)?.avatar).toBe('avatar-03');
+  });
+});
+
+describe('DELETE /api/users/me (US-05)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('borra la imagen almacenada de la cuenta autenticada antes de quitar sus datos', async () => {
+    const { app, auth, uid, imageStorage, userRepository, identityProvider } = await setupCompleteUser();
+    const deleteRooms = vi.spyOn(RoomRepository.prototype, 'deleteByOwnerId').mockResolvedValue();
+    const deleteAvatar = vi.spyOn(imageStorage, 'deleteAvatar');
+    await request(app).post(AVATAR).set(auth).attach('avatar', PNG, { filename: 'yo.png', contentType: 'image/png' }).expect(200);
+    imageStorage.images.set('otra-cuenta', PNG);
+
+    await request(app).delete(ME).set(auth).expect(200);
+
+    expect(deleteAvatar).toHaveBeenCalledExactlyOnceWith(uid);
+    expect(deleteAvatar).toHaveBeenCalledBefore(deleteRooms);
+    expect(imageStorage.images.has(uid)).toBe(false);
+    expect(imageStorage.images.has('otra-cuenta')).toBe(true);
+    expect(userRepository.users.has(uid)).toBe(false);
+    expect(identityProvider.accounts.has(uid)).toBe(false);
+  });
+
+  it('borra la cuenta sin imagen subida, buscando el recurso por uid y no por la URL del perfil', async () => {
+    const { app, auth, uid, imageStorage, userRepository } = await setupCompleteUser();
+    vi.spyOn(RoomRepository.prototype, 'deleteByOwnerId').mockResolvedValue();
+    const deleteAvatar = vi.spyOn(imageStorage, 'deleteAvatar');
+    expect(userRepository.users.get(uid)?.avatar).toBe('avatar-03');
+    expect(imageStorage.images.has(uid)).toBe(false);
+
+    await request(app).delete(ME).set(auth).expect(200);
+
+    expect(deleteAvatar).toHaveBeenCalledExactlyOnceWith(uid);
+    expect(userRepository.users.has(uid)).toBe(false);
+  });
+
+  it('devuelve 503 si falla el borrado de la imagen y permite reintentar sin perder la cuenta', async () => {
+    const { app, auth, uid, imageStorage, userRepository, identityProvider } = await setupCompleteUser();
+    const deleteRooms = vi.spyOn(RoomRepository.prototype, 'deleteByOwnerId').mockResolvedValue();
+    await request(app).post(AVATAR).set(auth).attach('avatar', PNG, { filename: 'yo.png', contentType: 'image/png' }).expect(200);
+    vi.spyOn(imageStorage, 'deleteAvatar').mockRejectedValueOnce(new ServiceUnavailableError('Cloudinary no disponible'));
+
+    const res = await request(app).delete(ME).set(auth).expect(503);
+
+    expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(deleteRooms).not.toHaveBeenCalled();
+    expect(imageStorage.images.has(uid)).toBe(true);
+    expect(userRepository.users.has(uid)).toBe(true);
+    expect(identityProvider.accounts.has(uid)).toBe(true);
+
+    await request(app).delete(ME).set(auth).expect(200);
+    expect(imageStorage.images.has(uid)).toBe(false);
+    expect(identityProvider.accounts.has(uid)).toBe(false);
   });
 });
 
