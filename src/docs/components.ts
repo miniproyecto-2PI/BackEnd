@@ -217,7 +217,7 @@ export const components = {
     },
     ServiceUnavailable: {
       description:
-        'Base de datos (503 DATABASE_ERROR) o Firebase Authentication (503 SERVICE_UNAVAILABLE) no disponibles',
+        'Base de datos (503 DATABASE_ERROR) o proveedor externo, como Firebase Authentication o Cloudinary (503 SERVICE_UNAVAILABLE), no disponibles',
       content: errorExample('DATABASE_ERROR', 'El servicio de base de datos no está disponible temporalmente.'),
     },
     InternalError: {
