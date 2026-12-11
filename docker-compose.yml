@@ -1,7 +1,37 @@
-# Los tres repos deben estar en carpetas hermanas. Si usás worktrees con otros
-# nombres, reemplazá REALTIME_CONTEXT y FRONTEND_CONTEXT en tu entorno.
+# ==============================================================================
+# Todo el sistema en local: API (3000) + tiempo real (4000) + frontend (8080)
+#
+# Uso (desde BackEnd/):
+#   docker compose up --build      # primera vez o después de cambiar código
+#   docker compose up              # las siguientes veces
+#   docker compose down
+#
+#   Frontend:          http://localhost:8080
+#   Swagger API:       http://localhost:3000/api/docs
+#   Swagger realtime:  http://localhost:4000/api-docs
+#
+# Requisitos:
+#   - Los tres repos en carpetas hermanas (FrontEnd/, BackEnd/, backend-realtime/).
+#     Con otros nombres, defina REALTIME_CONTEXT y FRONTEND_CONTEXT.
+#   - BackEnd/.env con FIREBASE_SERVICE_ACCOUNT_PATH = ruta ABSOLUTA en su equipo
+#     al JSON de la cuenta de servicio de Firebase (nunca dentro de un repo).
+#     El archivo se monta como secreto de solo lectura en las dos APIs; la ruta
+#     del .env no sirve dentro del contenedor, por eso aquí se reemplaza.
+#   - backend-realtime/.env (opcional) para STUN/TURN.
+#   - FrontEnd/.env.local con la configuración web pública de Firebase
+#     (VITE_FIREBASE_*): el build del frontend la toma de ahí.
+#
+# Producción NO usa este archivo: Render despliega cada Dockerfile y Vercel el frontend.
+# Nota: los healthchecks usan 127.0.0.1 y no 'localhost' (en Alpine resuelve a IPv6).
+# ==============================================================================
+
+x-firebase: &firebase
+  secrets:
+    - firebase_admin
+
 services:
   backend-api:
+    <<: *firebase
     build:
       context: .
     env_file:
@@ -11,7 +41,8 @@ services:
       NODE_ENV: development
       HOST: 0.0.0.0
       PORT: 3000
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:5173}
+      CORS_ORIGIN: http://localhost:8080,http://localhost:5173
+      FIREBASE_SERVICE_ACCOUNT_PATH: /run/secrets/firebase_admin
     ports:
       - '3000:3000'
     healthcheck:
@@ -19,8 +50,10 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
   backend-realtime:
+    <<: *firebase
     build:
       context: ${REALTIME_CONTEXT:-../backend-realtime}
     env_file:
@@ -30,7 +63,8 @@ services:
       NODE_ENV: development
       HOST: 0.0.0.0
       PORT: 4000
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:5173}
+      CORS_ORIGIN: http://localhost:8080,http://localhost:5173
+      FIREBASE_SERVICE_ACCOUNT_PATH: /run/secrets/firebase_admin
     ports:
       - '4000:4000'
     healthcheck:
@@ -38,13 +72,15 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
   frontend:
     build:
       context: ${FRONTEND_CONTEXT:-../FrontEnd}
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api/archetype/data}
-        VITE_REALTIME_URL: ${VITE_REALTIME_URL:-http://localhost:4000}
+        # Valores públicos (quedan en el bundle). Apuntan a los contenedores de arriba.
+        VITE_API_URL: http://localhost:3000/api/archetype/data
+        VITE_REALTIME_URL: http://localhost:4000
     ports:
       - '8080:80'
     depends_on:
@@ -52,3 +88,7 @@ services:
         condition: service_healthy
       backend-realtime:
         condition: service_healthy
+
+secrets:
+  firebase_admin:
+    file: ${FIREBASE_SERVICE_ACCOUNT_PATH:?Defina FIREBASE_SERVICE_ACCOUNT_PATH en BackEnd/.env con la ruta absoluta al JSON de la cuenta de servicio de Firebase}
