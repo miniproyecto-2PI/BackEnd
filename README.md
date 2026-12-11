@@ -148,6 +148,21 @@ Sin credenciales de Firebase la API arranca igual: `/api/health` responde y los 
 
 ## 🐳 Docker
 
+**Todo el sistema** (API, tiempo real y frontend), con los tres repos en carpetas hermanas:
+
+```bash
+docker compose up --build    # frontend en http://localhost:8080 · API :3000 · tiempo real :4000
+docker compose down
+```
+
+Antes de la primera vez:
+
+1. Descarga la clave de la cuenta de servicio (Firebase Console → Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada) y guárdala **fuera de los repos**.
+2. En `BackEnd/.env`, pon su ruta absoluta en `FIREBASE_SERVICE_ACCOUNT_PATH`. El compose la monta como secreto de solo lectura en la API y en el tiempo real; si falta, `docker compose up` se detiene con un mensaje.
+3. El frontend toma la configuración pública de Firebase (`VITE_FIREBASE_*`) de `FrontEnd/.env.local`.
+
+**Solo la API:**
+
 ```bash
 docker compose -f docker-compose.api.yml up --build     # API en http://localhost:3000 (lee .env si existe)
 docker compose -f docker-compose.api.yml down
