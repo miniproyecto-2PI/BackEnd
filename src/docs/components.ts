@@ -209,10 +209,20 @@ export const components = {
       ),
     },
     TooManyRequests: {
-      description: 'Demasiados intentos (429 TOO_MANY_REQUESTS). Incluye la cabecera RateLimit con el tiempo de espera.',
+      description: 'Límite de solicitudes excedido (429 TOO_MANY_REQUESTS).',
+      headers: {
+        'Retry-After': {
+          description: 'Espera en segundos cuando se supera un límite aplicado por la API.',
+          schema: { type: 'integer', minimum: 0 },
+        },
+        RateLimit: {
+          description: 'Cuota, solicitudes restantes y tiempo hasta el reinicio de la ventana.',
+          schema: { type: 'string' },
+        },
+      },
       content: errorExample(
         'TOO_MANY_REQUESTS',
-        'Hiciste demasiados intentos de inicio de sesión. Espera 15 minutos e intenta de nuevo.'
+        'Hiciste demasiadas solicitudes. Espera un momento e intenta de nuevo.'
       ),
     },
     ServiceUnavailable: {
