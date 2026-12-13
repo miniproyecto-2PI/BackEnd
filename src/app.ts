@@ -10,6 +10,7 @@ import { createApiRouter } from './routes';
 import { AppDeps, buildDeps } from './container';
 import { notFoundHandler } from './middlewares/notFoundHandler';
 import { errorHandler } from './middlewares/errorHandler';
+import { createApiRateLimit } from './middlewares/rateLimit';
 
 /**
  * Crea la aplicación Express. `overrides` permite inyectar dobles de prueba
@@ -33,11 +34,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Application {
   // 2. Configuración de CORS restringida a los orígenes de CORS_ORIGIN (ver config/cors.ts)
   app.use(cors(createCorsDelegate(parseAllowedOrigins(env.CORS_ORIGIN))));
 
-  // 3. Parseo de cuerpo HTTP
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
-
-  // 4. Logging de solicitudes HTTP
+  // Logging de solicitudes HTTP
   if (env.NODE_ENV !== 'test') {
     app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
   }
@@ -96,8 +93,8 @@ export function createApp(overrides: Partial<AppDeps> = {}): Application {
     });
   });
 
-  // 7. Montaje de rutas de la API bajo el prefijo /api
-  app.use('/api', createApiRouter(deps));
+  // Limitar antes del parseo, la autenticación y las consultas a Firestore.
+  app.use('/api', createApiRateLimit(), express.json(), express.urlencoded({ extended: true }), createApiRouter(deps));
 
   // 8. Manejo de rutas 404 (no encontradas)
   app.use(notFoundHandler);

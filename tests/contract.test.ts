@@ -4,6 +4,7 @@ import { buildTestApp } from './helpers/fakes';
 import { toFirestoreError } from '../src/utils/firestoreErrors';
 import { FirestoreError, UsernameTakenError } from '../src/types/errors.types';
 import { swaggerSpec } from '../src/docs/swagger';
+import { API_REQUESTS_PER_MINUTE } from '../src/middlewares/rateLimit';
 
 /** Verifica { error: { code, message, fields } } donde fields es null o un objeto. */
 const expectErrorShape = (body: { error?: Record<string, unknown> }, code: string) => {
@@ -67,6 +68,22 @@ describe('toFirestoreError', () => {
       expect(result.fields).toBeNull();
     }
   );
+});
+
+it('limita las peticiones a la API por IP y devuelve 429 con Retry-After', async () => {
+  const { app } = buildTestApp();
+  const send = (ip: string) => request(app).get('/api/no-existe').set('X-Forwarded-For', ip);
+  const ip = '192.0.2.1';
+
+  for (let i = 0; i < API_REQUESTS_PER_MINUTE; i += 25) {
+    const batchSize = Math.min(25, API_REQUESTS_PER_MINUTE - i);
+    await Promise.all(Array.from({ length: batchSize }, () => send(ip).expect(404)));
+  }
+
+  const blocked = await send(ip).expect(429);
+  expectErrorShape(blocked.body, 'TOO_MANY_REQUESTS');
+  expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+  await send('192.0.2.2').expect(404);
 });
 
 describe('Especificación Swagger', () => {

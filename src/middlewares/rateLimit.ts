@@ -3,9 +3,22 @@ import rateLimit, { RateLimitRequestHandler } from 'express-rate-limit';
 import { TooManyRequestsError } from '../types/errors.types';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
+const ONE_MINUTE = 60 * 1000;
+export const API_REQUESTS_PER_MINUTE = 300;
 
 const tooMany = (message: string) => (_req: Request, _res: Response, next: NextFunction) =>
   next(new TooManyRequestsError(message));
+
+/** TS-11: límite compartido por IP para las rutas de la API. */
+export function createApiRateLimit(): RateLimitRequestHandler {
+  return rateLimit({
+    windowMs: ONE_MINUTE,
+    limit: API_REQUESTS_PER_MINUTE,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: tooMany('Hiciste demasiadas solicitudes. Espera un momento e intenta de nuevo.'),
+  });
+}
 
 /**
  * Límite de intentos FALLIDOS de login por IP + correo (los exitosos no cuentan).
