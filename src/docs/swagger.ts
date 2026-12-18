@@ -13,13 +13,13 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Salón de Estudio Colaborativo - Backend API',
-    version: '1.2.0', // Actualizado para el Sprint 2
+    version: '1.2.0',
     description: `
 API REST del MiniProyecto 2: **Salón de Estudio Colaborativo en Tiempo Real** (Node.js + TypeScript, arquitectura por capas, Firestore).
 
 ### Autenticación
-El frontend **no usa el SDK de Firebase**: inicia sesión con \`POST /api/auth/login\` (o Google por redirección en \`GET /api/auth/google\`) y recibe \`data.session.idToken\`.
-Las rutas con candado 🔒 requieren ese token en \`Authorization: Bearer <token>\`. Use el botón **Authorize** para probarlas desde aquí.
+La API entrega \`data.session.idToken\` al autenticar con \`POST /api/auth/login\` o al canjear el código de Google con \`POST /api/auth/google/exchange\`.
+Las rutas con candado requieren un ID token de Firebase del mismo proyecto en \`Authorization: Bearer <token>\`. Usa **Authorize** para probarlas en Swagger.
 
 ### Contrato de errores (TS-05)
 Todos los errores responden \`{ "error": { "code", "message", "fields" } }\` con mensajes en español y sin detalles internos.

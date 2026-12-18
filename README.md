@@ -2,7 +2,7 @@
 
 API REST en **Node.js + TypeScript** (Express), con **arquitectura por capas**, **Firebase Authentication** para verificar sesiones y **Firestore** como base de datos. Se despliega en **Render** con Docker.
 
-Forma parte de una arquitectura de 3 proyectos independientes: `FrontEnd` (Vercel), `BackEnd` (este repositorio) y `backend-realtime` (Socket.IO). **El frontend nunca consulta Firestore directamente**: solo usa Firebase Authentication para iniciar sesión, y todos los datos pasan por esta API.
+El sistema reúne tres servicios. `FrontEnd` (Vercel) gestiona la interfaz. `BackEnd` (esta API) y `backend-realtime` acceden a Firestore desde el servidor y verifican el ID token de Firebase de la sesión.
 
 ### TS-09 · Integración con presencia y reconexión
 
@@ -28,6 +28,7 @@ El contrato de presencia, chat y recuperación se mantiene en el [catálogo vers
 - [Docker](#-docker)
 - [Pruebas, lint y CI](#-pruebas-lint-y-ci)
 - [Despliegue en Render](#-despliegue-en-render)
+- [Cierre técnico del Sprint 6](docs/sprint-6-cierre-tecnico.md)
 - [Swagger](#-swagger--openapi)
 - [Endpoints](#-endpoints)
 - [Autenticación](#-autenticación)
@@ -40,7 +41,7 @@ El contrato de presencia, chat y recuperación se mantiene en el [catálogo vers
 ## 🏛️ Arquitectura
 
 ```
-[ Frontend (React, Vercel) ] ── Firebase Auth SDK ──▶ inicia sesión y obtiene el ID token
+[ Frontend (React, Vercel) ] ── inicia sesión y presenta su ID token
           │
           │  HTTP JSON + Authorization: Bearer <ID token>
           ▼
@@ -186,7 +187,7 @@ npm run lint         # ESLint (typescript-eslint)
 npm run typecheck    # tipos de src/ y tests/
 ```
 
-Las pruebas **no necesitan Firebase**: usan dobles en memoria ([tests/helpers/fakes.ts](tests/helpers/fakes.ts)) con la misma semántica que las transacciones de Firestore.
+La mayoría de las pruebas usan dobles en memoria ([tests/helpers/fakes.ts](tests/helpers/fakes.ts)). Las pruebas de integración que requieren Firestore se habilitan al configurar `FIRESTORE_EMULATOR_HOST`.
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -195,7 +196,7 @@ Las pruebas **no necesitan Firebase**: usan dobles en memoria ([tests/helpers/fa
 | `tests/login.test.ts` | Login, 401 genérico, 429 tras 10 fallos, refresh, logout, flujo OAuth de Google (state anti-CSRF, cancelación, código de un solo uso), redirecciones abiertas |
 | `tests/auth.gateway.test.ts` | Traducción de errores de la REST API de Firebase Auth (sin red), emulador, tickets de un solo uso |
 | `tests/users.test.ts` | Perfil Google incompleto, elegir username, 403 `PROFILE_INCOMPLETE`, uid tomado del token |
-| `tests/contract.test.ts` | Formato TS-05, JSON inválido, health, Swagger sin referencias rotas |
+| `tests/contract.test.ts` | Formato TS-05, JSON inválido, health, Swagger sin referencias rotas y límite general por IP (TS-11) |
 | `tests/cors.test.ts` | Orígenes permitidos y bloqueados, comodín de previews, mismo origen, preflight |
 | `tests/avatar.test.ts` | Subida de imagen: formatos, contenido falso, más de 2 MB, sin archivo, 401, 403, 503 de Cloudinary |
 
@@ -227,7 +228,7 @@ La especificación es una sola fuente en TypeScript (no se usan comentarios JSDo
 |---|---|
 | `src/docs/swagger.ts` | Ensambla la especificación (info, tags, servidores) |
 | `src/docs/components.ts` | Esquemas comunes, respuestas de error estándar (TS-05) y `bearerAuth` |
-| `src/docs/paths/*.paths.ts` | Rutas de cada dominio (`auth`, `users`, `system`) |
+| `src/docs/paths/*.paths.ts` | Rutas de autenticación, usuarios, salas y sistema |
 | `src/docs/openapi.helpers.ts` | `fromZod`, `jsonBody`, `successResponse`, `errorRef` |
 
 Los cuerpos de petición se generan con `fromZod()` desde los esquemas de `src/validators/`, **los mismos que validan la petición real**. Al agregar un endpoint, agrega su ruta en `src/docs/paths/<dominio>.paths.ts`.
@@ -246,8 +247,16 @@ Los cuerpos de petición se generan con `fromZod()` desde los esquemas de `src/v
 | `GET` | `/api/auth/google/callback` | — | US-02 | Lo llama Google; redirige al frontend con `?code=` o `?error=` |
 | `POST` | `/api/auth/google/exchange` | — | US-02 | Canjea el `code` (un solo uso, 60 s) por `{ session, profile }` |
 | `GET` | `/api/users/me` | 🔒 | US-02, US-03 | Perfil de la sesión. En el primer ingreso con Google crea el perfil **incompleto** |
+| `PATCH` | `/api/users/me` | 🔒 | US-04 | Editar el perfil propio con perfil completo |
+| `DELETE` | `/api/users/me` | 🔒 | US-05 | Eliminar la cuenta propia con perfil completo |
 | `POST` | `/api/users/me/username` | 🔒 | US-02 | Elegir username y completar el perfil |
 | `POST` | `/api/users/me/avatar` | 🔒 | US-01 | Subir imagen de perfil propia (multipart, campo `avatar`; requiere perfil completo) |
+| `POST` | `/api/rooms` | 🔒 | US-06 | Crear una sala con perfil completo |
+| `GET` | `/api/rooms` | 🔒 | US-06 | Listar las salas propias con perfil completo |
+| `GET` | `/api/rooms/{id}` | 🔒 | US-08 | Consultar una sala por ID con perfil completo |
+| `PATCH` | `/api/rooms/{id}` | 🔒 | US-07 | Cambiar el nombre de una sala como anfitrión |
+| `DELETE` | `/api/rooms/{id}` | 🔒 | US-07 | Eliminar una sala y su chat como anfitrión |
+| `GET` | `/api/rooms/{id}/messages` | 🔒 | US-11 | Consultar el historial paginado del chat |
 | `GET` | `/api/health` | — | TS-00 | Estado de la API y de Firestore (health check de Render) |
 | `GET` | `/api/archetype/data` | — | TS-00 | Dato de la base técnica leído de Firestore |
 | `POST` | `/api/archetype/seed` | 🔒 | TS-00 | Crea/actualiza el dato de la base técnica |
@@ -286,7 +295,7 @@ El campo `avatar` del perfil queda como URL `https://res.cloudinary.com/...`. El
 
 ## 🔐 Autenticación
 
-**El frontend no usa el SDK de Firebase ni Firestore.** Todo el inicio de sesión pasa por la API, que habla con Firebase Authentication desde el servidor (REST API con `FIREBASE_WEB_API_KEY` + Admin SDK).
+La API ofrece login con correo y contraseña, renovación y OAuth con Google. El frontend también admite Firebase Auth del lado cliente cuando se configura el SDK. En ambos casos usa el ID token de Firebase para acceder a la API y a Realtime. El acceso a Firestore pasa por los servidores.
 
 1. La API entrega una **sesión** `{ idToken, refreshToken, expiresIn }` en `POST /api/auth/login` o `POST /api/auth/google/exchange`.
 2. El frontend envía el idToken en cada petición privada: `Authorization: Bearer <idToken>`, y en el handshake de Socket.IO (`auth: { token }`).
@@ -349,11 +358,13 @@ Todos los errores responden con el mismo formato, en español y sin detalles int
 | 403 | `FORBIDDEN` · `PROFILE_INCOMPLETE` | Sin permisos · falta elegir username |
 | 404 | `NOT_FOUND` · `ROOM_NOT_FOUND` | Recurso o ruta inexistente |
 | 409 | `USERNAME_TAKEN` · `EMAIL_IN_USE` | Username o correo ya en uso |
-| 429 | `TOO_MANY_REQUESTS` | Demasiados intentos de login / renovación (cabecera `RateLimit` con la espera) |
+| 429 | `TOO_MANY_REQUESTS` | Se agotó un límite de solicitudes. Para los límites aplicados por la API, `Retry-After` indica la espera en segundos |
 | 503 | `DATABASE_ERROR` · `SERVICE_UNAVAILABLE` | Firestore o Firebase Auth no disponibles |
 | 500 | `INTERNAL` | Error inesperado |
 
 Los errores 4xx se registran en el log como aviso de una línea; solo los 5xx se registran como error.
+
+El límite general de la API es de **300 solicitudes por minuto por IP**. El login permite 10 intentos fallidos cada 15 minutos por IP y correo. La renovación y el flujo OAuth de Google comparten un límite de 100 solicitudes cada 15 minutos por IP.
 
 ---
 
@@ -395,4 +406,4 @@ Asigna tres correos distintos y contraseñas de prueba de al menos ocho caracter
 
 DemoC es invitado en los tres escenarios. Los perfiles tienen correo verificado, username y avatar. El script usa UIDs reservados y una marca de propiedad antes de reutilizar documentos.
 
-Para levantar los tres servicios juntos, consultá [la guía de Sprint 4](docs/sprint-4-entrega.md).
+Para levantar y verificar los tres servicios, consulta la [guía de cierre técnico del Sprint 6](docs/sprint-6-cierre-tecnico.md).
