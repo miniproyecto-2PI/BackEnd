@@ -4,6 +4,7 @@ import { authPaths, TAG_AUTH } from './paths/auth.paths';
 import { usersPaths, TAG_USERS } from './paths/users.paths';
 // NUEVO: Importar rutas de salas y su etiqueta
 import { roomsPaths, TAG_ROOMS } from './paths/rooms.paths';
+import { API_REQUESTS_PER_MINUTE } from '../middlewares/rateLimit';
 
 /**
  * Especificación OpenAPI 3 de la API (servida en /api/docs y /api/docs.json).
@@ -22,6 +23,9 @@ Las rutas con candado 🔒 requieren ese token en \`Authorization: Bearer <token
 
 ### Contrato de errores (TS-05)
 Todos los errores responden \`{ "error": { "code", "message", "fields" } }\` con mensajes en español y sin detalles internos.
+
+### Límite de peticiones (TS-11)
+Las rutas de la API permiten hasta ${API_REQUESTS_PER_MINUTE} solicitudes por minuto por IP. Al exceder el límite responden 429 TOO_MANY_REQUESTS con Retry-After. Los límites específicos de autenticación también se aplican.
 `,
     contact: { name: 'Equipo de Desarrollo MiniProyecto 2' },
   },
